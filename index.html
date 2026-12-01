@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Me & U</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@600;800&family=Press+Start+2P&display=swap');
+
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: #1a1025;
+            color: #fff;
+            font-family: 'Cairo', sans-serif;
+            user-select: none;
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            image-rendering: pixelated;
+        }
+
+        #ui-overlay {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at top, rgba(64, 26, 68, 0.92), rgba(22, 12, 32, 0.96));
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 25;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .menu-box {
+            background: rgba(43, 27, 61, 0.95);
+            border: 3px solid #ff6b9d;
+            border-radius: 16px;
+            padding: 26px;
+            max-width: 440px;
+            width: 100%;
+            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65);
+        }
+
+        button {
+            background: #ff6b9d;
+            color: #fff;
+            border: none;
+            padding: 11px 18px;
+            font-family: 'Cairo', sans-serif;
+            font-weight: 800;
+            font-size: 0.98rem;
+            border-radius: 9px;
+            cursor: pointer;
+            margin: 6px 4px;
+            transition: transform 0.12s, background 0.2s;
+            box-shadow: 0 4px 0 #b83262;
+        }
+
+        button:hover { background: #ff85ae; transform: translateY(-1px); }
+        button:active { transform: translateY(2px); box-shadow: 0 1px 0 #b83262; }
+        button.alt { background: #9b5de5; box-shadow: 0 4px 0 #6930c3; }
+        button.alt:hover { background: #b07cf0; }
+
+        input {
+            padding: 10px;
+            border-radius: 8px;
+            border: 2px solid #ff6b9d;
+            background: #1a1025;
+            color: #fff;
+            font-family: monospace;
+            font-size: 1.05rem;
+            text-align: center;
+            width: 210px;
+            margin: 10px 0;
+        }
+
+        #floating-controls {
+            position: fixed;
+            top: 14px;
+            left: 14px;
+            z-index: 15;
+            display: flex;
+            gap: 8px;
+        }
+
+        #floating-controls button {
+            background: rgba(43, 27, 61, 0.72);
+            border: 1.5px solid rgba(255, 107, 157, 0.55);
+            box-shadow: none;
+            backdrop-filter: blur(6px);
+            padding: 7px 12px;
+            font-size: 0.82rem;
+            margin: 0;
+        }
+
+        #level-tag {
+            position: fixed;
+            top: 14px;
+            right: 18px;
+            z-index: 15;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.88rem;
+            color: #ffd1e6;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+            pointer-events: none;
+        }
+
+        #room-banner {
+            position: fixed;
+            top: 46px;
+            right: 18px;
+            z-index: 15;
+            background: rgba(43, 27, 61, 0.85);
+            border: 1px solid rgba(255, 133, 174, 0.55);
+            border-radius: 8px;
+            padding: 4px 10px;
+            font-family: monospace;
+            font-size: 0.85rem;
+            color: #ffd1e6;
+            pointer-events: none;
+        }
+
+        /* تحكم اللمس للجوال (LTR ثابت حتى يكون اليسار يساراً واليمين يميناً) */
+        #touch-controls {
+            position: fixed;
+            bottom: 18px;
+            left: 0;
+            right: 0;
+            z-index: 16;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            padding: 0 20px;
+            pointer-events: none;
+            direction: ltr;
+        }
+
+        .touch-group {
+            display: flex;
+            gap: 12px;
+            pointer-events: auto;
+        }
+
+        .touch-btn {
+            width: 64px;
+            height: 64px;
+            border-radius: 16px;
+            background: rgba(43, 27, 61, 0.62);
+            border: 1.5px solid rgba(255, 133, 174, 0.5);
+            box-shadow: none;
+            color: #fff;
+            font-size: 1.4rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            padding: 0;
+            backdrop-filter: blur(4px);
+        }
+
+        .touch-btn:active, .touch-btn.active {
+            background: rgba(255, 107, 157, 0.75);
+            transform: scale(0.95);
+        }
+
+        .jump-btn {
+            width: 74px;
+            height: 74px;
+            border-radius: 50%;
+            background: rgba(155, 93, 229, 0.68);
+        }
+
+        #yt-container { width: 0; height: 0; overflow: hidden; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="level-tag">Level 1</div>
+    <div id="room-banner" class="hidden"></div>
+
+    <div id="floating-controls" class="hidden">
+        <button onclick="resetLevel()">↻</button>
+        <button id="music-btn" onclick="toggleMusic()">♪</button>
+        <button id="quality-btn" onclick="cycleQuality()">HQ</button>
+        <button onclick="toggleFullscreen()">⛶</button>
+    </div>
+
+    <div id="touch-controls" class="hidden">
+        <div class="touch-group">
+            <button class="touch-btn" id="btn-left">◀</button>
+            <button class="touch-btn" id="btn-right">▶</button>
+        </div>
+        <div class="touch-group">
+            <button class="touch-btn jump-btn" id="btn-jump">▲</button>
+        </div>
+    </div>
+
+    <div id="ui-overlay">
+        <div class="menu-box" id="main-menu">
+            <button id="local-btn" onclick="startLocalGame()">Local Co-op</button>
+            <hr style="border: none; border-top: 1px solid rgba(255, 107, 157, 0.28); margin: 16px 0;">
+            <button id="host-btn" class="alt" onclick="hostOnlineGame()">Host (جميل)</button>
+            <br>
+            <input type="text" id="join-code" placeholder="Room Code">
+            <button id="join-btn" onclick="joinOnlineGame()">Join (ياسمين)</button>
+            <p id="status-msg" style="margin-top: 12px; color: #ffd1e6; font-size: 0.9rem;"></p>
+        </div>
+
+        <div class="menu-box hidden" id="win-screen">
+            <p style="font-size: 1.2rem; margin-bottom: 16px; color: #ffd1e6;">جميل & ياسمين — 50 Levels</p>
+            <button onclick="location.reload()">Restart</button>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+    <div id="yt-container"></div>
+
+<script>
+    const PEER_CONFIG = {
+        config: {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' },
+                { urls: 'stun:stun2.l.google.com:19302' }
+            ]
+        }
+    };
+
+    // ==========================================
+    // 1. إعدادات الجودة التلقائية للجوال والكمبيوتر
+    // ==========================================
+    const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth <= 820;
+    let qualityMode = isMobileDevice ? 'mobile' : 'hq';
+
+    function getRenderScale() {
+        return qualityMode === 'mobile' ? 0.72 : 1.0;
+    }
+
+    function updateQualityButtonLabel() {
+        const btn = document.getElementById('quality-btn');
+        if (!btn) return;
+        btn.innerText = qualityMode === 'mobile' ? 'MOB' : 'HQ';
+    }
+
+    function cycleQuality() {
+        qualityMode = qualityMode === 'mobile' ? 'hq' : 'mobile';
+        updateQualityButtonLabel();
+        resizeCanvas();
+    }
+
+    // ==========================================
+    // 2. الموسيقى والأصوات (Tems - Me & U)
+    // ==========================================
+    let ytPlayer;
+    let isMusicPlaying = false;
+
+    const ytTag = document.createElement('script');
+    ytTag.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(ytTag);
+
+    function onYouTubeIframeAPIReady() {
+        try {
+            ytPlayer = new YT.Player('yt-container', {
+                height: '1',
+                width: '1',
+                videoId: '1JltlSJH5bY',
+                playerVars: { 'autoplay': 0, 'loop': 1, 'playlist': '1JltlSJH5bY' },
+                events: { 'onReady': () => {} }
+            });
+        } catch (e) {}
+    }
+
+    function playBackgroundMusic() {
+        try {
+            if (ytPlayer && ytPlayer.playVideo && !isMusicPlaying) {
+                ytPlayer.setVolume(65);
+                ytPlayer.playVideo();
+                isMusicPlaying = true;
+            }
+        } catch (e) {}
+    }
+
+    function toggleMusic() {
+        if (!ytPlayer) return;
+        try {
+            if (isMusicPlaying) {
+                ytPlayer.pauseVideo();
+                isMusicPlaying = false;
+            } else {
+                ytPlayer.playVideo();
+                isMusicPlaying = true;
+            }
+        } catch (e) {}
+    }
+
+    function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+            document.exitFullscreen().catch(() => {});
+        }
+    }
+
+    let audioCtx = null;
+    function playBeep(freq, type, duration) {
+        try {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return;
+            if (!audioCtx) audioCtx = new AudioContextClass();
+            if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        } catch (e) {}
+    }
+
+    // ==========================================
+    // 3. أبعاد العالم والشاشة الكاملة
+    // ==========================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const WORLD_W = 1280;
+    const WORLD_H = 720;
+
+    function resizeCanvas() {
+        const scale = getRenderScale();
+        canvas.width = Math.max(320, Math.floor(window.innerWidth * scale));
+        canvas.height = Math.max(200, Math.floor(window.innerHeight * scale));
+        ctx.imageSmoothingEnabled = false;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+    updateQualityButtonLabel();
+
+    // ==========================================
+    // 4. شخصيتا جميل وياسمين بالبكسل
+    // ==========================================
+    function drawJameel(x, y, facingRight) {
+        const p = 3;
+        ctx.save();
+        if (!facingRight) {
+            ctx.translate(x + 30, y);
+            ctx.scale(-1, 1);
+            x = 0; y = 0;
+        }
+        ctx.fillStyle = '#141111';
+        ctx.fillRect(x + 1*p, y + 0*p, 8*p, 3*p);
+        ctx.fillRect(x + 0*p, y + 1*p, 10*p, 2*p);
+
+        ctx.fillStyle = '#c68652';
+        ctx.fillRect(x + 2*p, y + 3*p, 6*p, 4*p);
+
+        ctx.fillStyle = '#141111';
+        ctx.fillRect(x + 4*p, y + 4*p, 1*p, 1*p);
+        ctx.fillRect(x + 7*p, y + 4*p, 1*p, 1*p);
+        ctx.fillRect(x + 4*p, y + 6*p, 4*p, 1*p);
+
+        ctx.fillStyle = '#f4f6f8';
+        ctx.fillRect(x + 2*p, y + 7*p, 6*p, 6*p);
+        ctx.fillStyle = '#cfd6de';
+        ctx.fillRect(x + 4*p, y + 7*p, 2*p, 2*p);
+
+        ctx.fillStyle = '#24292f';
+        ctx.fillRect(x + 2*p, y + 13*p, 2*p, 1*p);
+        ctx.fillRect(x + 6*p, y + 13*p, 2*p, 1*p);
+        ctx.restore();
+    }
+
+    function drawYasmeen(x, y, facingRight) {
+        const p = 3;
+        ctx.save();
+        if (!facingRight) {
+            ctx.translate(x + 30, y);
+            ctx.scale(-1, 1);
+            x = 0; y = 0;
+        }
+        ctx.fillStyle = '#110d0d';
+        ctx.fillRect(x + 1*p, y + 0*p, 8*p, 3*p);
+        ctx.fillRect(x + 1*p, y + 2*p, 2*p, 8*p);
+
+        ctx.fillStyle = '#5c3324';
+        ctx.fillRect(x + 3*p, y + 3*p, 5*p, 4*p);
+
+        ctx.fillStyle = '#090909';
+        ctx.fillRect(x + 5*p, y + 4*p, 1*p, 1*p);
+        ctx.fillRect(x + 7*p, y + 4*p, 1*p, 1*p);
+        ctx.fillStyle = '#d97a7a';
+        ctx.fillRect(x + 5*p, y + 6*p, 2*p, 1*p);
+
+        ctx.fillStyle = '#3b82f6';
+        ctx.fillRect(x + 2*p, y + 7*p, 6*p, 5*p);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(x + 3*p, y + 8*p, 4*p, 3*p);
+
+        ctx.fillStyle = '#5c3324';
+        ctx.fillRect(x + 3*p, y + 12*p, 1*p, 1*p);
+        ctx.fillRect(x + 6*p, y + 12*p, 1*p, 1*p);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(x + 3*p, y + 13*p, 2*p, 1*p);
+        ctx.fillRect(x + 6*p, y + 13*p, 2*p, 1*p);
+        ctx.restore();
+    }
+
+    // ==========================================
+    // 5. توليد 50 مرحلة بألغاز حقيقية وتدرج صعوبة صارم
+    // ==========================================
+    const THEMES = ['jungle', 'cave', 'ruins', 'canyon', 'sky'];
+
+    function createLevel(levelNumber) {
+        const theme = THEMES[(levelNumber - 1) % THEMES.length];
+        const progress = (levelNumber - 1) / 49; // 0.0 -> 1.0
+
+        // المرحلة 1: لغز زر الجسر الأول لعبور الفجوة والوصول للمنصة المرتفعة
+        if (levelNumber === 1) {
+            return {
+                theme: 'jungle',
+                p1Start: { x: 70, y: 580 },
+                p2Start: { x: 115, y: 580 },
+                platforms: [
+                    { x: 0, y: 630, w: 360, h: 90 },
+                    { x: 490, y: 630, w: 320, h: 90 },
+                    { x: 860, y: 540, w: 360, h: 24 }
+                ],
+                buttons: [
+                    { id: 1, x: 235, y: 618, w: 46, h: 12, color: '#f59e0b', pressed: false }
+                ],
+                bridges: [
+                    { id: 1, x: 360, y: 630, w: 130, h: 18, color: '#f59e0b' }
+                ],
+                barriers: [
+                    { id: 2, x: 930, y: 450, w: 20, h: 90, color: '#f43f5e', open: false }
+                ],
+                spikes: [
+                    { x: 360, y: 704, w: 130, h: 16 }
+                ],
+                key: { x: 640, y: 590, collected: false },
+                door: { x: 1090, y: 468, locked: true }
+            };
+        }
+
+        // المرحلة 2: لغز مزدوج (زر جسر يعبر الوادي + زر حاجز يفتح ممر المفتاح والباب)
+        if (levelNumber === 2) {
+            return {
+                theme: 'cave',
+                p1Start: { x: 70, y: 580 },
+                p2Start: { x: 115, y: 580 },
+                platforms: [
+                    { x: 0, y: 630, w: 330, h: 90 },
+                    { x: 475, y: 630, w: 260, h: 90 },
+                    { x: 540, y: 535, w: 180, h: 22 },
+                    { x: 820, y: 455, w: 410, h: 24 }
+                ],
+                buttons: [
+                    { id: 1, x: 215, y: 618, w: 44, h: 12, color: '#f59e0b', pressed: false },
+                    { id: 2, x: 610, y: 523, w: 44, h: 12, color: '#38bdf8', pressed: false }
+                ],
+                bridges: [
+                    { id: 1, x: 330, y: 630, w: 145, h: 18, color: '#f59e0b' }
+                ],
+                barriers: [
+                    { id: 2, x: 895, y: 365, w: 20, h: 90, color: '#38bdf8', open: false }
+                ],
+                spikes: [
+                    { x: 330, y: 704, w: 145, h: 16 },
+                    { x: 575, y: 614, w: 64, h: 16 }
+                ],
+                key: { x: 620, y: 425, collected: false },
+                door: { x: 1100, y: 383, locked: true }
+            };
+        }
+
+        // المراحل 3 إلى 50: تصاعد صعوبة منظم ومضمون المسار
+        const gap1 = Math.round(130 + progress * 28); // ضمن مدى القفز المضمون
+        const leftFloorW = 310;
+        const midFloorX = leftFloorW + gap1;
+        const midFloorW = Math.max(190, Math.round(255 - progress * 55));
+
+        const platforms = [
+            { x: 0, y: 630, w: leftFloorW, h: 90 },
+            { x: midFloorX, y: 630, w: midFloorW, h: 90 }
+        ];
+
+        const buttons = [
+            { id: 1, x: 195, y: 618, w: 44, h: 12, color: '#f59e0b', pressed: false }
+        ];
+        const bridges = [
+            { id: 1, x: leftFloorW, y: 630, w: gap1, h: 18, color: '#f59e0b' }
+        ];
+        const barriers = [];
+        const spikes = [
+            { x: leftFloorW, y: 704, w: gap1, h: 16 }
+        ];
+
+        // منصة متوسطة صاعدة بفرق ارتفاع مدروس (85px)
+        const step1X = midFloorX + 35;
+        const step1Y = 545;
+        const step1W = 175;
+        platforms.push({ x: step1X, y: step1Y, w: step1W, h: 22 });
+
+        // منصة عليا بفرق ارتفاع مدروس (85px)
+        const step2X = step1X + Math.round(135 + progress * 15);
+        const step2Y = 460;
+        const step2W = 185;
+        platforms.push({ x: step2X, y: step2Y, w: step2W, h: 22 });
+
+        // منصة الهدف النهائية بفرق ارتفاع مدروس (85px)
+        const goalPlatX = step2X + Math.round(140 + progress * 12);
+        const goalPlatY = 375;
+        const goalPlatW = Math.max(250, WORLD_W - goalPlatX - 30);
+        platforms.push({ x: goalPlatX, y: goalPlatY, w: goalPlatW, h: 24 });
+
+        // لغز الزر الثاني: يفتح حاجزاً يمنع الوصول المباشر للمفتاح/الباب قبل تفعيله
+        const barrierId = 2;
+        buttons.push({
+            id: barrierId,
+            x: step1X + 65,
+            y: step1Y - 12,
+            w: 44,
+            h: 12,
+            color: '#38bdf8',
+            pressed: false
+        });
+        barriers.push({
+            id: barrierId,
+            x: goalPlatX + 55,
+            y: goalPlatY - 90,
+            w: 20,
+            h: 90,
+            color: '#38bdf8',
+            open: false
+        });
+
+        // في المراحل المتقدمة (من 10 فأعلى) نضيف حاجزاً ثالثاً للمفتاح نفسه
+        if (levelNumber >= 10) {
+            buttons.push({
+                id: 3,
+                x: midFloorX + Math.floor(midFloorW / 2) - 22,
+                y: 618,
+                w: 44,
+                h: 12,
+                color: '#ec4899',
+                pressed: false
+            });
+            barriers.push({
+                id: 3,
+                x: step2X + 35,
+                y: step2Y - 82,
+                w: 18,
+                h: 82,
+                color: '#ec4899',
+                open: false
+            });
+        }
+
+        // المفتاح والباب المقفل لزيادة التحدي والألغاز
+        const locked = true;
+        const key = {
+            x: step2X + 100,
+            y: step2Y - 40,
+            collected: false
+        };
+
+        // أشواك تتزايد صعوبتها تدريجياً مع الحفاظ على ممر قفز واضح
+        const spikeW = Math.min(72, Math.round(32 + progress * 40));
+        if (midFloorW > spikeW + 70) {
+            spikes.push({
+                x: midFloorX + Math.floor((midFloorW - spikeW) / 2),
+                y: 614,
+                w: spikeW,
+                h: 16
+            });
+        }
+
+        return {
+            theme,
+            p1Start: { x: 70, y: 580 },
+            p2Start: { x: 115, y: 580 },
+            platforms,
+            buttons,
+            bridges,
+            barriers,
+            spikes,
+            key,
+            door: { x: Math.min(WORLD_W - 80, goalPlatX + goalPlatW - 85), y: goalPlatY - 72, locked }
+        };
+    }
+
+    const TOTAL_LEVELS = 50;
+    const levels = Array.from({ length: TOTAL_LEVELS }, (_, i) => createLevel(i + 1));
+
+    // ==========================================
+    // 6. حالة اللعبة والتحكم والأنميشن العاطفي
+    // ==========================================
+    let currentLevelIdx = 0;
+    let levelData = null;
+    let gameRunning = false;
+    let gameMode = 'local'; // 'local', 'host' (جميل), 'client' (ياسمين)
+    let peer = null;
+    let conn = null;
+    let animationFrameId = null;
+
+    const p1 = { x: 70, y: 580, w: 30, h: 42, vx: 0, vy: 0, grounded: false, facingRight: true }; // جميل
+    const p2 = { x: 115, y: 580, w: 30, h: 42, vx: 0, vy: 0, grounded: false, facingRight: true }; // ياسمين
+
+    const keys = {};
+    const touchState = { left: false, right: false, jump: false };
+
+    const loveMessage = "احبك";
+    let proximityTimer = 0;
+    let heartSpawnCooldown = 0;
+    const floatingHearts = [];
+
+    function drawPixelHeart(x, y, size, alpha) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+        ctx.fillStyle = '#ff5c8a';
+        const s = size / 5;
+        ctx.fillRect(x + 1*s, y + 0*s, 1*s, 1*s);
+        ctx.fillRect(x + 3*s, y + 0*s, 1*s, 1*s);
+        ctx.fillRect(x + 0*s, y + 1*s, 5*s, 2*s);
+        ctx.fillRect(x + 1*s, y + 3*s, 3*s, 1*s);
+        ctx.fillRect(x + 2*s, y + 4*s, 1*s, 1*s);
+        ctx.restore();
+    }
+
+    function updateRomanceEffects(dt) {
+        const dist = Math.hypot((p1.x + 15) - (p2.x + 15), (p1.y + 21) - (p2.y + 21));
+        const isClose = dist < 105;
+
+        if (isClose) {
+            proximityTimer += dt;
+            heartSpawnCooldown -= dt;
+            if (heartSpawnCooldown <= 0) {
+                floatingHearts.push({
+                    x: p2.x + 6 + (Math.random() * 18 - 9),
+                    y: p2.y - 8,
+                    vy: -38 - Math.random() * 18,
+                    swayPhase: Math.random() * Math.PI * 2,
+                    life: 0,
+                    maxLife: 1.35,
+                    size: 11 + Math.random() * 4
+                });
+                heartSpawnCooldown = 0.28;
+            }
+        } else {
+            proximityTimer = Math.max(0, proximityTimer - dt * 2.5);
+        }
+
+        for (let i = floatingHearts.length - 1; i >= 0; i--) {
+            const h = floatingHearts[i];
+            h.life += dt;
+            h.y += h.vy * dt;
+            h.swayPhase += dt * 5.5;
+            if (h.life >= h.maxLife) {
+                floatingHearts.splice(i, 1);
+            }
+        }
+    }
+
+    function drawRomanceEffects() {
+        floatingHearts.forEach(h => {
+            const progress = h.life / h.maxLife;
+            const alpha = progress < 0.7 ? 1 : (1 - progress) / 0.3;
+            const swayX = Math.sin(h.swayPhase) * 6;
+            drawPixelHeart(h.x + swayX, h.y, h.size, alpha);
+        });
+
+        if (proximityTimer > 0.02) {
+            const charsCount = Math.min(loveMessage.length, Math.floor(proximityTimer / 0.11) + 1);
+            const typedText = loveMessage.slice(0, charsCount);
+            const floatOffset = Math.sin(performance.now() * 0.005) * 3.5;
+            const boxW = 84;
+            const boxH = 32;
+            const boxX = Math.round(p1.x + 15 - boxW / 2);
+            const boxY = Math.round(p1.y - 44 + floatOffset);
+            const fadeAlpha = Math.min(1, proximityTimer / 0.2);
+
+            ctx.save();
+            ctx.globalAlpha = fadeAlpha;
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(boxX, boxY, boxW, boxH);
+            ctx.fillRect(boxX + 3, boxY - 2, boxW - 6, 2);
+            ctx.fillRect(boxX + 3, boxY + boxH, boxW - 6, 2);
+
+            ctx.fillRect(boxX + boxW / 2 - 5, boxY + boxH + 2, 10, 4);
+            ctx.fillRect(boxX + boxW / 2 - 2, boxY + boxH + 6, 4, 3);
+
+            ctx.fillStyle = '#111827';
+            ctx.font = '800 17px "Cairo", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(typedText, boxX + boxW / 2, boxY + boxH / 2 + 1);
+
+            ctx.restore();
+        }
+    }
+
+    window.addEventListener('keydown', e => { keys[e.code] = true; });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    function bindTouchButton(id, prop) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const press = (e) => {
+            e.preventDefault();
+            touchState[prop] = true;
+            el.classList.add('active');
+        };
+        const release = (e) => {
+            e.preventDefault();
+            touchState[prop] = false;
+            el.classList.remove('active');
+        };
+        el.addEventListener('touchstart', press, { passive: false });
+        el.addEventListener('touchend', release, { passive: false });
+        el.addEventListener('touchcancel', release, { passive: false });
+        el.addEventListener('mousedown', press);
+        el.addEventListener('mouseup', release);
+        el.addEventListener('mouseleave', release);
+    }
+
+    bindTouchButton('btn-left', 'left');
+    bindTouchButton('btn-right', 'right');
+    bindTouchButton('btn-jump', 'jump');
+
+    function loadLevel(idx) {
+        currentLevelIdx = idx;
+        levelData = JSON.parse(JSON.stringify(levels[idx]));
+        p1.x = levelData.p1Start.x; p1.y = levelData.p1Start.y; p1.vx = 0; p1.vy = 0; p1.grounded = false;
+        p2.x = levelData.p2Start.x; p2.y = levelData.p2Start.y; p2.vx = 0; p2.vy = 0; p2.grounded = false;
+        floatingHearts.length = 0;
+        proximityTimer = 0;
+        document.getElementById('level-tag').innerText = `Level ${idx + 1}`;
+    }
+
+    function resetLevel() {
+        playBeep(150, 'sawtooth', 0.2);
+        loadLevel(currentLevelIdx);
+        if (gameMode === 'host' && conn && conn.open) {
+            conn.send({ type: 'reset', level: currentLevelIdx });
+        }
+    }
+
+    function cleanupPeer() {
+        if (conn) {
+            try { conn.close(); } catch (e) {}
+            conn = null;
+        }
+        if (peer) {
+            try { peer.destroy(); } catch (e) {}
+            peer = null;
+        }
+    }
+
+    function startLocalGame() {
+        cleanupPeer();
+        gameMode = 'local';
+        document.getElementById('room-banner').classList.add('hidden');
+        enterGame();
+    }
+
+    function hostOnlineGame() {
+        const status = document.getElementById('status-msg');
+        if (typeof Peer === 'undefined') {
+            status.innerText = "تعذر تحميل مكتبة الاتصال PeerJS، تحقق من الإنترنت";
+            return;
+        }
+
+        cleanupPeer();
+        gameMode = 'host';
+        const roomCode = 'jy-' + Math.floor(1000 + Math.random() * 9000);
+        status.innerText = "جاري إنشاء الغرفة...";
+
+        const banner = document.getElementById('room-banner');
+        banner.innerText = `Host: ${roomCode} (بانتظار ياسمين)`;
+        banner.classList.remove('hidden');
+
+        enterGame();
+
+        peer = new Peer(roomCode, PEER_CONFIG);
+
+        peer.on('open', (id) => {
+            if (!conn || !conn.open) {
+                banner.innerText = `Room: ${id} (بانتظار ياسمين)`;
+            }
+        });
+
+        peer.on('connection', (connection) => {
+            conn = connection;
+            banner.innerText = `Room: ${roomCode} (متصل بياسمين)`;
+            setupConnection();
+            if (conn.open) {
+                conn.send({
+                    type: 'state',
+                    p1: { x: p1.x, y: p1.y, facingRight: p1.facingRight },
+                    level: currentLevelIdx,
+                    keyCollected: levelData && levelData.key ? levelData.key.collected : false,
+                    win: false
+                });
+            }
+        });
+
+        peer.on('error', () => {
+            banner.innerText = `Room: ${roomCode} (مشكلة في الاتصال)`;
+        });
+    }
+
+    function joinOnlineGame() {
+        const code = document.getElementById('join-code').value.trim();
+        const status = document.getElementById('status-msg');
+        if (!code) {
+            status.innerText = "أدخل كود الغرفة أولاً";
+            return;
+        }
+        if (typeof Peer === 'undefined') {
+            status.innerText = "تعذر تحميل مكتبة الاتصال PeerJS، تحقق من الإنترنت";
+            return;
+        }
+
+        cleanupPeer();
+        status.innerText = "جاري الاتصال بالغرفة...";
+        peer = new Peer(PEER_CONFIG);
+
+        peer.on('open', () => {
+            const outgoing = peer.connect(code, { reliable: true });
+            conn = outgoing;
+            gameMode = 'client';
+
+            outgoing.on('open', () => {
+                const banner = document.getElementById('room-banner');
+                banner.innerText = `Guest: ${code} (ياسمين)`;
+                banner.classList.remove('hidden');
+                setupConnection();
+                enterGame();
+            });
+
+            outgoing.on('error', () => {
+                status.innerText = "تعذر الاتصال بالكود، تأكد أن الهوست مفتوح";
+            });
+        });
+
+        peer.on('error', () => {
+            status.innerText = "تعذر إنشاء اتصال الشبكة";
+        });
+    }
+
+    function setupConnection() {
+        if (!conn) return;
+        conn.on('data', (data) => {
+            if (!data) return;
+            if (gameMode === 'host' && data.type === 'p2_input') {
+                p2.x = data.x; p2.y = data.y; p2.facingRight = data.facingRight;
+            } else if (gameMode === 'client') {
+                if (data.type === 'state') {
+                    p1.x = data.p1.x; p1.y = data.p1.y; p1.facingRight = data.p1.facingRight;
+                    if (data.level !== currentLevelIdx) loadLevel(data.level);
+                    if (levelData && levelData.key && data.keyCollected) {
+                        levelData.key.collected = true;
+                        levelData.door.locked = false;
+                    }
+                    if (data.win) showWinScreen();
+                } else if (data.type === 'reset') {
+                    loadLevel(data.level);
+                }
+            }
+        });
+
+        conn.on('close', () => {
+            const banner = document.getElementById('room-banner');
+            if (gameMode === 'host') {
+                banner.innerText = "انقطع اتصال ياسمين — بانتظار إعادة الدخول";
+            } else if (gameMode === 'client') {
+                banner.innerText = "انقطع الاتصال مع المضيف";
+            }
+        });
+    }
+
+    function enterGame() {
+        document.getElementById('ui-overlay').classList.add('hidden');
+        document.getElementById('main-menu').classList.remove('hidden');
+        document.getElementById('win-screen').classList.add('hidden');
+        document.getElementById('floating-controls').classList.remove('hidden');
+        document.getElementById('touch-controls').classList.remove('hidden');
+        playBackgroundMusic();
+        loadLevel(0);
+        gameRunning = true;
+        lastFrameTime = performance.now();
+        if (animationFrameId) cancelAnimationFrame(animationFrameId);
+        animationFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    // ==========================================
+    // 7. الفيزياء وحواجز الألغاز والتصادم
+    // ==========================================
+    const GRAVITY = 0.65;
+    const SPEED = 4.6;
+    const JUMP = -13.4;
+
+    function getBlockingSolids() {
+        const solids = [...levelData.platforms];
+        levelData.bridges.forEach(b => {
+            const isPressed = levelData.buttons.some(btn => btn.id === b.id && btn.pressed);
+            if (isPressed) solids.push(b);
+        });
+        // الحواجز المغلقة تمنع المرور حتى يتم تفعيل الزر المرتبط بها
+        (levelData.barriers || []).forEach(bar => {
+            if (!bar.open) solids.push(bar);
+        });
+        return solids;
+    }
+
+    function updatePlayerPhysics(player, moveLeft, moveRight, moveJump) {
+        if (moveLeft) { player.vx = -SPEED; player.facingRight = false; }
+        else if (moveRight) { player.vx = SPEED; player.facingRight = true; }
+        else { player.vx = 0; }
+
+        if (moveJump && player.grounded) {
+            player.vy = JUMP;
+            player.grounded = false;
+            playBeep(420, 'square', 0.09);
+        }
+
+        player.vy += GRAVITY;
+        player.x += player.vx;
+
+        if (player.x < 0) player.x = 0;
+        if (player.x + player.w > WORLD_W) player.x = WORLD_W - player.w;
+
+        const solids = getBlockingSolids();
+
+        // تصادم أفقي مع الجدران والحواجز المغلقة
+        solids.forEach(plat => {
+            if (plat.h >= 24 &&
+                player.y + player.h > plat.y + 4 &&
+                player.y < plat.y + plat.h - 4) {
+                if (player.vx > 0 && player.x + player.w > plat.x && player.x < plat.x) {
+                    player.x = plat.x - player.w;
+                } else if (player.vx < 0 && player.x < plat.x + plat.w && player.x + player.w > plat.x + plat.w) {
+                    player.x = plat.x + plat.w;
+                }
+            }
+        });
+
+        const prevBottom = player.y + player.h;
+        player.y += player.vy;
+        player.grounded = false;
+
+        if (player.y > WORLD_H) { resetLevel(); return; }
+
+        // تصادم رأسي مع السطح العلوي للمنصات والجسور
+        solids.forEach(plat => {
+            const overlapsX = player.x + player.w > plat.x + 2 && player.x < plat.x + plat.w - 2;
+            const crossedTop = prevBottom <= plat.y + 14 && player.y + player.h >= plat.y;
+            if (player.vy >= 0 && overlapsX && crossedTop) {
+                player.y = plat.y - player.h;
+                player.vy = 0;
+                player.grounded = true;
+            }
+        });
+    }
+
+    function rectIntersect(r1, r2) {
+        return !(r2.x > r1.x + r1.w || r2.x + r2.w < r1.x || r2.y > r1.y + r1.h || r2.y + r2.h < r1.y);
+    }
+
+    function showWinScreen() {
+        gameRunning = false;
+        document.getElementById('touch-controls').classList.add('hidden');
+        document.getElementById('ui-overlay').classList.remove('hidden');
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('win-screen').classList.remove('hidden');
+        playBeep(620, 'sine', 0.45);
+    }
+
+    // ==========================================
+    // 8. رسم العوالم والألغاز مع مراعاة جودة الجوال
+    // ==========================================
+    function drawWorldBackground(theme) {
+        const isLow = qualityMode === 'mobile';
+        const stepMultiplier = isLow ? 2 : 1;
+
+        if (theme === 'jungle') {
+            ctx.fillStyle = '#143828';
+            ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+            ctx.fillStyle = '#194531';
+            for (let x = 40; x < WORLD_W; x += 140 * stepMultiplier) {
+                ctx.fillRect(x, 120, 26, 510);
+                ctx.fillStyle = '#20593e';
+                ctx.fillRect(x - 35, 100, 96, 36);
+                ctx.fillStyle = '#194531';
+            }
+        } else if (theme === 'cave') {
+            ctx.fillStyle = '#181a28';
+            ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+            ctx.fillStyle = '#212436';
+            for (let x = 30; x < WORLD_W; x += 110 * stepMultiplier) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x + 25, 110 + (x % 60));
+                ctx.lineTo(x + 50, 0);
+                ctx.fill();
+            }
+            if (!isLow) {
+                const glow = ctx.createRadialGradient(p1.x + 15, p1.y + 20, 20, p1.x + 15, p1.y + 20, 260);
+                glow.addColorStop(0, 'rgba(251, 191, 36, 0.14)');
+                glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = glow;
+                ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+            }
+        } else if (theme === 'ruins') {
+            ctx.fillStyle = '#36251d';
+            ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+            ctx.fillStyle = '#473126';
+            for (let x = 90; x < WORLD_W; x += 210 * stepMultiplier) {
+                ctx.fillRect(x, 150, 42, 480);
+                ctx.fillRect(x - 10, 140, 62, 16);
+            }
+        } else if (theme === 'canyon') {
+            ctx.fillStyle = '#4d2224';
+            ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+            ctx.fillStyle = '#612b29';
+            for (let i = 0; i < 6; i += stepMultiplier) {
+                ctx.fillRect(i * 220, 220 + (i % 2) * 70, 180, 410);
+            }
+        } else {
+            ctx.fillStyle = '#1b345c';
+            ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+            for (let x = 50; x < WORLD_W; x += 240 * stepMultiplier) {
+                ctx.fillRect(x, 90 + (x % 90), 120, 24);
+                ctx.fillRect(x + 20, 74 + (x % 90), 80, 20);
+            }
+        }
+    }
+
+    function getPlatformColors(theme) {
+        if (theme === 'jungle') return { body: '#2d1e14', top: '#22c55e' };
+        if (theme === 'cave') return { body: '#27293d', top: '#64748b' };
+        if (theme === 'ruins') return { body: '#5c4638', top: '#d6b38c' };
+        if (theme === 'canyon') return { body: '#7c3626', top: '#ea580c' };
+        return { body: '#cbd5e1', top: '#f8fafc' };
+    }
+
+    function renderScene() {
+        if (!levelData) return;
+        const scaleX = canvas.width / WORLD_W;
+        const scaleY = canvas.height / WORLD_H;
+
+        ctx.save();
+        ctx.scale(scaleX, scaleY);
+
+        drawWorldBackground(levelData.theme);
+        const pColors = getPlatformColors(levelData.theme);
+
+        levelData.platforms.forEach(plat => {
+            ctx.fillStyle = pColors.body;
+            ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+            ctx.fillStyle = pColors.top;
+            ctx.fillRect(plat.x, plat.y, plat.w, 8);
+        });
+
+        levelData.bridges.forEach(b => {
+            const isPressed = levelData.buttons.some(btn => btn.id === b.id && btn.pressed);
+            if (isPressed) {
+                ctx.fillStyle = b.color;
+                ctx.fillRect(b.x, b.y, b.w, b.h);
+            } else {
+                ctx.strokeStyle = b.color;
+                ctx.lineWidth = 2;
+                ctx.setLineDash([6, 6]);
+                ctx.strokeRect(b.x, b.y, b.w, b.h);
+                ctx.setLineDash([]);
+            }
+        });
+
+        (levelData.barriers || []).forEach(bar => {
+            if (!bar.open) {
+                ctx.fillStyle = bar.color;
+                ctx.fillRect(bar.x, bar.y, bar.w, bar.h);
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(bar.x, bar.y, bar.w, bar.h);
+            } else {
+                ctx.strokeStyle = bar.color;
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([4, 4]);
+                ctx.strokeRect(bar.x, bar.y, bar.w, bar.h);
+                ctx.setLineDash([]);
+            }
+        });
+
+        levelData.buttons.forEach(btn => {
+            ctx.fillStyle = btn.color;
+            const h = btn.pressed ? 5 : btn.h;
+            const y = btn.pressed ? btn.y + 7 : btn.y;
+            ctx.fillRect(btn.x, y, btn.w, h);
+        });
+
+        ctx.fillStyle = '#ef4444';
+        levelData.spikes.forEach(sp => {
+            for (let sx = sp.x; sx < sp.x + sp.w; sx += 16) {
+                ctx.beginPath();
+                ctx.moveTo(sx, sp.y + sp.h);
+                ctx.lineTo(sx + 8, sp.y);
+                ctx.lineTo(sx + 16, sp.y + sp.h);
+                ctx.fill();
+            }
+        });
+
+        if (levelData.key && !levelData.key.collected) {
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(levelData.key.x, levelData.key.y, 14, 14);
+            ctx.fillRect(levelData.key.x + 14, levelData.key.y + 5, 10, 4);
+        }
+
+        const d = levelData.door;
+        ctx.fillStyle = d.locked ? '#334155' : '#10b981';
+        ctx.fillRect(d.x, d.y, 50, 72);
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(d.x, d.y, 50, 72);
+
+        drawJameel(p1.x, p1.y, p1.facingRight);
+        drawYasmeen(p2.x, p2.y, p2.facingRight);
+        drawRomanceEffects();
+
+        ctx.restore();
+    }
+
+    // ==========================================
+    // 9. حلقة اللعبة الرئيسية
+    // ==========================================
+    let lastFrameTime = performance.now();
+
+    function gameLoop(now = performance.now()) {
+        if (!gameRunning || !levelData) return;
+
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+        lastFrameTime = now;
+
+        const leftInput = keys['ArrowLeft'] || keys['KeyA'] || touchState.left;
+        const rightInput = keys['ArrowRight'] || keys['KeyD'] || touchState.right;
+        const jumpInput = keys['ArrowUp'] || keys['KeyW'] || touchState.jump;
+
+        if (gameMode === 'local') {
+            updatePlayerPhysics(p1, keys['ArrowLeft'], keys['ArrowRight'], keys['ArrowUp']);
+            updatePlayerPhysics(p2, keys['KeyA'] || touchState.left, keys['KeyD'] || touchState.right, keys['KeyW'] || touchState.jump);
+        } else if (gameMode === 'host') {
+            updatePlayerPhysics(p1, leftInput, rightInput, jumpInput);
+        } else if (gameMode === 'client') {
+            updatePlayerPhysics(p2, leftInput, rightInput, jumpInput);
+            if (conn && conn.open) {
+                conn.send({ type: 'p2_input', x: p2.x, y: p2.y, facingRight: p2.facingRight });
+            }
+        }
+
+        updateRomanceEffects(dt);
+
+        levelData.buttons.forEach(btn => {
+            const wasPressed = btn.pressed;
+            btn.pressed = rectIntersect(p1, btn) || rectIntersect(p2, btn);
+            if (btn.pressed && !wasPressed) {
+                playBeep(560, 'triangle', 0.12);
+            }
+        });
+
+        (levelData.barriers || []).forEach(bar => {
+            bar.open = levelData.buttons.some(btn => btn.id === bar.id && btn.pressed);
+        });
+
+        levelData.spikes.forEach(sp => {
+            if (rectIntersect(p1, sp) || rectIntersect(p2, sp)) {
+                resetLevel();
+            }
+        });
+
+        if (levelData.key && !levelData.key.collected) {
+            const keyBox = { x: levelData.key.x, y: levelData.key.y, w: 24, h: 18 };
+            if (rectIntersect(p1, keyBox) || rectIntersect(p2, keyBox)) {
+                levelData.key.collected = true;
+                levelData.door.locked = false;
+                playBeep(820, 'triangle', 0.2);
+            }
+        }
+
+        const doorBox = { x: levelData.door.x, y: levelData.door.y, w: 50, h: 72 };
+        if (!levelData.door.locked && rectIntersect(p1, doorBox) && rectIntersect(p2, doorBox)) {
+            playBeep(540, 'sine', 0.14);
+            setTimeout(() => playBeep(680, 'sine', 0.2), 140);
+            if (currentLevelIdx + 1 < levels.length) {
+                loadLevel(currentLevelIdx + 1);
+            } else {
+                if (gameMode === 'host' && conn && conn.open) {
+                    conn.send({ type: 'state', p1, level: currentLevelIdx, win: true });
+                }
+                showWinScreen();
+                return;
+            }
+        }
+
+        if (gameMode === 'host' && conn && conn.open) {
+            conn.send({
+                type: 'state',
+                p1: { x: p1.x, y: p1.y, facingRight: p1.facingRight },
+                level: currentLevelIdx,
+                keyCollected: levelData.key ? levelData.key.collected : false,
+                win: false
+            });
+        }
+
+        renderScene();
+        animationFrameId = requestAnimationFrame(gameLoop);
+    }
+</script>
+</body>
+</html>
