@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Me & U - مغامرة البكسل التعاونية</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@600;800&family=Press+Start+2P&display=swap');
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: #1a1025;
+            color: #fff;
+            font-family: 'Cairo', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #ui-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(20, 12, 30, 0.92);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            text-align: center;
+            padding: 20px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            color: #ff6b9d;
+            text-shadow: 0 4px 0 #7a1c4b;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #d8b4e2;
+            margin-bottom: 25px;
+            font-size: 1.1rem;
+        }
+
+        .menu-box {
+            background: #2b1b3d;
+            border: 4px solid #ff6b9d;
+            border-radius: 12px;
+            padding: 25px;
+            max-width: 450px;
+            width: 100%;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        button {
+            background: #ff6b9d;
+            color: #fff;
+            border: none;
+            padding: 12px 20px;
+            font-family: 'Cairo', sans-serif;
+            font-weight: 800;
+            font-size: 1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 8px 4px;
+            transition: transform 0.1s, background 0.2s;
+            box-shadow: 0 4px 0 #b83262;
+        }
+
+        button:hover { background: #ff85ae; transform: translateY(-2px); }
+        button:active { transform: translateY(2px); box-shadow: 0 1px 0 #b83262; }
+        button.secondary { background: #6c5ce7; box-shadow: 0 4px 0 #4834d4; }
+
+        input {
+            padding: 10px;
+            border-radius: 6px;
+            border: 2px solid #ff6b9d;
+            background: #1a1025;
+            color: #fff;
+            font-family: monospace;
+            font-size: 1.1rem;
+            text-align: center;
+            width: 200px;
+            margin: 10px 0;
+        }
+
+        #hud {
+            width: 800px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #2b1b3d;
+            padding: 10px 20px;
+            border-radius: 10px 10px 0 0;
+            border: 3px solid #4a2c6b;
+            border-bottom: none;
+        }
+
+        canvas {
+            background: #231733;
+            border: 3px solid #4a2c6b;
+            border-radius: 0 0 10px 10px;
+            image-rendering: pixelated;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.6);
+        }
+
+        .controls-hint {
+            margin-top: 10px;
+            font-size: 0.9rem;
+            color: #b89ec9;
+            display: flex;
+            gap: 20px;
+        }
+
+        .badge {
+            background: #ff6b9d;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            color: #1a1025;
+            font-weight: bold;
+        }
+
+        #music-player {
+            position: fixed;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(43, 27, 61, 0.9);
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid #ff6b9d;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            z-index: 20;
+        }
+
+        #yt-container { width: 0; height: 0; overflow: hidden; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <!-- شاشة البداية والاتصال -->
+    <div id="ui-overlay">
+        <h1>❤️ Me & U ❤️</h1>
+        <p class="subtitle">مغامرة بكسل تعاونية من 5 مراحل لكما معاً</p>
+
+        <div class="menu-box" id="main-menu">
+            <p style="margin-bottom: 15px;">اختر طريقة اللعب:</p>
+            <button onclick="startLocalGame()">🎮 لعب مشترك (نفس الجهاز)</button>
+            <hr style="border-color: #4a2c6b; margin: 15px 0;">
+            <p style="font-size: 0.95rem; color: #ffd1e1;">🌐 اللعب أونلاين (Online Co-op):</p>
+            <button class="secondary" onclick="hostOnlineGame()">إنشاء غرفة (أنا الشاب 👨🏽‍🦱)</button>
+            <br>
+            <input type="text" id="join-code" placeholder="أدخل كود الغرفة هنا">
+            <button onclick="joinOnlineGame()">انضمام للغرفة (أنا البنت 👩🏿)</button>
+            <p id="status-msg" style="margin-top: 10px; color: #ffeaa7; font-size: 0.9rem;"></p>
+        </div>
+
+        <div class="menu-box hidden" id="win-screen">
+            <h2 style="color: #55efc4; margin-bottom: 10px;">🎉 مبروك! ختمتوا اللعبة معاً 🎉</h2>
+            <p style="margin-bottom: 20px;">تخطيتوا كل العقبات والألغاز بروح الفريق الواحد ❤️</p>
+            <button onclick="location.reload()">العبوا مرة ثانية</button>
+        </div>
+    </div>
+
+    <!-- شريط المعلومات العلوي -->
+    <div id="hud">
+        <div>المرحلة: <span id="level-num" style="color:#ff6b9d; font-weight:bold;">1</span> / 5</div>
+        <div id="level-title" style="color:#ffeaa7;">اللقاء الأول</div>
+        <div>
+            <button style="padding: 4px 10px; font-size: 0.8rem; margin:0;" onclick="resetLevel()">إعادة المرحلة ↻</button>
+        </div>
+    </div>
+
+    <!-- شاشة اللعبة -->
+    <canvas id="gameCanvas" width="800" height="450"></canvas>
+
+    <div class="controls-hint">
+        <div><span class="badge">الشاب (ثوب أبيض)</span> الأسهم للتحرك والقفز (أو WASD أونلاين)</div>
+        <div><span class="badge">البنت</span> WASD للتحرك والقفز</div>
+    </div>
+
+    <!-- مشغل الموسيقى Tems - Me & U -->
+    <div id="music-player">
+        <span>🎵 Tems - Me & U</span>
+        <button id="music-btn" style="padding: 4px 10px; font-size: 0.75rem; margin:0;" onclick="toggleMusic()">تشغيل / إيقاف</button>
+        <div id="yt-container"></div>
+    </div>
+
+<script>
+    // ==========================================
+    // 1. إعداد الصوت والموسيقى (Tems - Me & U)
+    // ==========================================
+    let ytPlayer;
+    let isMusicPlaying = false;
+
+    // تحميل YouTube IFrame API لتشغيل أغنية Tems - Me & U
+    const tag = document.createElement('script');
+    tag.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(tag);
+
+    function onYouTubeIframeAPIReady() {
+        ytPlayer = new YT.Player('yt-container', {
+            height: '1',
+            width: '1',
+            videoId: '1JltlSJH5bY', // Tems - Me & U Official Audio/Video
+            playerVars: { 'autoplay': 0, 'loop': 1, 'playlist': '1JltlSJH5bY' },
+            events: {
+                'onReady': () => { console.log("Music Ready"); }
+            }
+        });
+    }
+
+    function playBackgroundMusic() {
+        if (ytPlayer && ytPlayer.playVideo && !isMusicPlaying) {
+            ytPlayer.setVolume(60);
+            ytPlayer.playVideo();
+            isMusicPlaying = true;
+        }
+    }
+
+    function toggleMusic() {
+        if (!ytPlayer) return;
+        if (isMusicPlaying) {
+            ytPlayer.pauseVideo();
+            isMusicPlaying = false;
+        } else {
+            ytPlayer.playVideo();
+            isMusicPlaying = true;
+        }
+    }
+
+    // مؤثرات صوتية 8-bit بسيطة باستخدام Web Audio API
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playBeep(freq, type, duration) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+    }
+
+    // ==========================================
+    // 2. محرك الرسم البكسل للشخصيتين (Pixel Sprites)
+    // ==========================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // رسم الشاب (شعر كيرلي أسود، بشرة حنطية، شارب، ثوب أبيض)
+    function drawBoy(x, y, facingRight) {
+        const p = 3; // حجم البكسل الواحد (10x14 بكسل = 30x42)
+        ctx.save();
+        if (!facingRight) {
+            ctx.translate(x + 30, y);
+            ctx.scale(-1, 1);
+            x = 0; y = 0;
+        }
+
+        // الشعر الكيرلي
+        ctx.fillStyle = '#181414';
+        ctx.fillRect(x + 1*p, y + 0*p, 8*p, 3*p);
+        ctx.fillRect(x + 0*p, y + 1*p, 10*p, 2*p);
+
+        // الوجه (بشرة حنطية دافئة)
+        ctx.fillStyle = '#c68652';
+        ctx.fillRect(x + 2*p, y + 3*p, 6*p, 4*p);
+
+        // الحواجب والعيون
+        ctx.fillStyle = '#181414';
+        ctx.fillRect(x + 4*p, y + 4*p, 1*p, 1*p);
+        ctx.fillRect(x + 7*p, y + 4*p, 1*p, 1*p);
+
+        // الشارب المميز
+        ctx.fillStyle = '#181414';
+        ctx.fillRect(x + 4*p, y + 6*p, 4*p, 1*p);
+
+        // الثوب الأبيض
+        ctx.fillStyle = '#f5f6fa';
+        ctx.fillRect(x + 2*p, y + 7*p, 6*p, 6*p);
+        // ياقة الثوب وجيب القلم
+        ctx.fillStyle = '#dcdde1';
+        ctx.fillRect(x + 4*p, y + 7*p, 2*p, 2*p);
+        ctx.fillStyle = '#2f3640';
+        ctx.fillRect(x + 3*p, y + 9*p, 1*p, 1*p);
+
+        // الحذاء
+        ctx.fillStyle = '#2f3640';
+        ctx.fillRect(x + 2*p, y + 13*p, 2*p, 1*p);
+        ctx.fillRect(x + 6*p, y + 13*p, 2*p, 1*p);
+
+        ctx.restore();
+    }
+
+    // رسم البنت (بشرة سمراء غنية، شعر أسود بضفائر طويلة، فستان لطيف)
+    function drawGirl(x, y, facingRight) {
+        const p = 3;
+        ctx.save();
+        if (!facingRight) {
+            ctx.translate(x + 30, y);
+            ctx.scale(-1, 1);
+            x = 0; y = 0;
+        }
+
+        // الشعر والضفائر المنسدلة
+        ctx.fillStyle = '#110d0d';
+        ctx.fillRect(x + 1*p, y + 0*p, 8*p, 3*p);
+        ctx.fillRect(x + 1*p, y + 2*p, 2*p, 8*p); // ضفيرة خلفية
+
+        // الوجه (بشرة سمراء داكنة ناعمة)
+        ctx.fillStyle = '#5c3324';
+        ctx.fillRect(x + 3*p, y + 3*p, 5*p, 4*p);
+
+        // العيون والرموش
+        ctx.fillStyle = '#000';
+        ctx.fillRect(x + 5*p, y + 4*p, 1*p, 1*p);
+        ctx.fillRect(x + 7*p, y + 4*p, 1*p, 1*p);
+
+        // الشفاه الوردية اللامعة
+        ctx.fillStyle = '#e07a7a';
+        ctx.fillRect(x + 5*p, y + 6*p, 2*p, 1*p);
+
+        // الملابس (بلوزة بيضاء/سماوية مستوحاة من الصورة)
+        ctx.fillStyle = '#74b9ff';
+        ctx.fillRect(x + 2*p, y + 7*p, 6*p, 5*p);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x + 3*p, y + 8*p, 4*p, 3*p);
+
+        // الأرجل والحذاء
+        ctx.fillStyle = '#5c3324';
+        ctx.fillRect(x + 3*p, y + 12*p, 1*p, 1*p);
+        ctx.fillRect(x + 6*p, y + 12*p, 1*p, 1*p);
+        ctx.fillStyle = '#ff6b9d';
+        ctx.fillRect(x + 3*p, y + 13*p, 2*p, 1*p);
+        ctx.fillRect(x + 6*p, y + 13*p, 2*p, 1*p);
+
+        ctx.restore();
+    }
+
+    // ==========================================
+    // 3. تصميم المراحل الخمس (5 Co-op Levels)
+    // ==========================================
+    const levels = [
+        // المرحلة 1: اللقاء الأول (تعليم الأساسيات والوصول معاً)
+        {
+            title: "1. اللقاء الأول - امشوا معاً",
+            p1Start: { x: 60, y: 350 },
+            p2Start: { x: 110, y: 350 },
+            platforms: [
+                { x: 0, y: 400, w: 800, h: 50 },
+                { x: 250, y: 330, w: 120, h: 20 },
+                { x: 430, y: 260, w: 120, h: 20 },
+                { x: 600, y: 200, w: 180, h: 20 }
+            ],
+            buttons: [],
+            bridges: [],
+            spikes: [],
+            key: null,
+            door: { x: 680, y: 140, locked: false }
+        },
+        // المرحلة 2: جسر الثقة (أحدهما يضغط الزر ليعبر الآخر ثم العكس)
+        {
+            title: "2. جسر الثقة - ساعدوا بعضكم",
+            p1Start: { x: 50, y: 350 },
+            p2Start: { x: 90, y: 350 },
+            platforms: [
+                { x: 0, y: 400, w: 280, h: 50 },
+                { x: 480, y: 400, w: 320, h: 50 },
+                { x: 550, y: 300, w: 200, h: 20 }
+            ],
+            buttons: [
+                { id: 1, x: 200, y: 390, w: 30, h: 10, color: '#ff7675', pressed: false },
+                { id: 1, x: 510, y: 390, w: 30, h: 10, color: '#ff7675', pressed: false }
+            ],
+            bridges: [
+                { id: 1, x: 280, y: 400, w: 200, h: 15, color: '#ff7675' }
+            ],
+            spikes: [
+                { x: 280, y: 435, w: 200, h: 15 }
+            ],
+            key: null,
+            door: { x: 670, y: 240, locked: false }
+        },
+        // المرحلة 3: مفتاح القلب (جمع المفتاح لفتح الباب وتفادي الأشواك)
+        {
+            title: "3. مفتاح القلب - ابحثوا عن المفتاح",
+            p1Start: { x: 40, y: 350 },
+            p2Start: { x: 80, y: 350 },
+            platforms: [
+                { x: 0, y: 400, w: 800, h: 50 },
+                { x: 150, y: 310, w: 100, h: 20 },
+                { x: 320, y: 230, w: 120, h: 20 },
+                { x: 100, y: 150, w: 120, h: 20 },
+                { x: 550, y: 280, w: 200, h: 20 }
+            ],
+            buttons: [],
+            bridges: [],
+            spikes: [
+                { x: 300, y: 385, w: 180, h: 15 }
+            ],
+            key: { x: 145, y: 110, collected: false },
+            door: { x: 660, y: 220, locked: true }
+        },
+        // المرحلة 4: مصاعد التناغم (أزرار مزدوجة للوصول للأعلى)
+        {
+            title: "4. مصاعد التناغم - التعاون سر النجاح",
+            p1Start: { x: 50, y: 350 },
+            p2Start: { x: 100, y: 350 },
+            platforms: [
+                { x: 0, y: 400, w: 800, h: 50 },
+                { x: 300, y: 280, w: 150, h: 20 },
+                { x: 550, y: 180, w: 220, h: 20 }
+            ],
+            buttons: [
+                { id: 1, x: 180, y: 390, w: 30, h: 10, color: '#74b9ff', pressed: false },
+                { id: 2, x: 360, y: 270, w: 30, h: 10, color: '#55efc4', pressed: false }
+            ],
+            bridges: [
+                { id: 1, x: 220, y: 330, w: 80, h: 15, color: '#74b9ff' },
+                { id: 2, x: 460, y: 230, w: 80, h: 15, color: '#55efc4' }
+            ],
+            spikes: [
+                { x: 480, y: 385, w: 300, h: 15 }
+            ],
+            key: null,
+            door: { x: 680, y: 120, locked: false }
+        },
+        // المرحلة 5: قلعة النهاية السعيدة (الاختبار النهائي)
+        {
+            title: "5. قلعة النهاية السعيدة - التحدي الأخير",
+            p1Start: { x: 40, y: 350 },
+            p2Start: { x: 80, y: 350 },
+            platforms: [
+                { x: 0, y: 400, w: 220, h: 50 },
+                { x: 350, y: 400, w: 150, h: 50 },
+                { x: 630, y: 400, w: 170, h: 50 },
+                { x: 400, y: 290, w: 100, h: 20 },
+                { x: 200, y: 210, w: 120, h: 20 },
+                { x: 550, y: 160, w: 220, h: 20 }
+            ],
+            buttons: [
+                { id: 1, x: 160, y: 390, w: 30, h: 10, color: '#ffeaa7', pressed: false },
+                { id: 2, x: 410, y: 390, w: 30, h: 10, color: '#ff7675', pressed: false }
+            ],
+            bridges: [
+                { id: 1, x: 220, y: 400, w: 130, h: 15, color: '#ffeaa7' },
+                { id: 2, x: 500, y: 400, w: 130, h: 15, color: '#ff7675' },
+                { id: 2, x: 360, y: 180, w: 160, h: 15, color: '#ff7675' }
+            ],
+            spikes: [
+                { x: 220, y: 435, w: 130, h: 15 },
+                { x: 500, y: 435, w: 130, h: 15 }
+            ],
+            key: { x: 245, y: 170, collected: false },
+            door: { x: 680, y: 100, locked: true }
+        }
+    ];
+
+    // ==========================================
+    // 4. منطق اللعبة والفيزياء
+    // ==========================================
+    let currentLevelIdx = 0;
+    let levelData = null;
+    let gameRunning = false;
+
+    // وضع اللعب: 'local', 'host' (الشاب), 'client' (البنت)
+    let gameMode = 'local';
+    let peer = null;
+    let conn = null;
+
+    const p1 = { x: 50, y: 300, w: 30, h: 42, vx: 0, vy: 0, grounded: false, facingRight: true }; // الشاب
+    const p2 = { x: 90, y: 300, w: 30, h: 42, vx: 0, vy: 0, grounded: false, facingRight: true }; // البنت
+
+    const keys = {};
+    window.addEventListener('keydown', e => { keys[e.code] = true; });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    function loadLevel(idx) {
+        currentLevelIdx = idx;
+        // نسخ عميق للمرحلة
+        levelData = JSON.parse(JSON.stringify(levels[idx]));
+        p1.x = levelData.p1Start.x; p1.y = levelData.p1Start.y; p1.vx = 0; p1.vy = 0;
+        p2.x = levelData.p2Start.x; p2.y = levelData.p2Start.y; p2.vx = 0; p2.vy = 0;
+
+        document.getElementById('level-num').innerText = idx + 1;
+        document.getElementById('level-title').innerText = levelData.title;
+    }
+
+    function resetLevel() {
+        playBeep(150, 'sawtooth', 0.2);
+        loadLevel(currentLevelIdx);
+        if (gameMode === 'host' && conn) {
+            conn.send({ type: 'reset', level: currentLevelIdx });
+        }
+    }
+
+    // ==========================================
+    // 5. الاتصال أونلاين (PeerJS WebRTC)
+    // ==========================================
+    function startLocalGame() {
+        gameMode = 'local';
+        document.getElementById('ui-overlay').classList.add('hidden');
+        playBackgroundMusic();
+        loadLevel(0);
+        gameRunning = true;
+        requestAnimationFrame(gameLoop);
+    }
+
+    function hostOnlineGame() {
+        const status = document.getElementById('status-msg');
+        status.innerText = "جاري إنشاء الغرفة...";
+        const roomCode = 'love-' + Math.floor(1000 + Math.random() * 9000);
+        peer = new Peer(roomCode);
+
+        peer.on('open', (id) => {
+            status.innerHTML = `كود الغرفة: <strong style="color:#55efc4; font-size:1.2rem; user-select:all;">${id}</strong><br>أرسله للبنت وانتظر دخولها...`;
+        });
+
+        peer.on('connection', (connection) => {
+            conn = connection;
+            gameMode = 'host';
+            setupConnection();
+            document.getElementById('ui-overlay').classList.add('hidden');
+            playBackgroundMusic();
+            loadLevel(0);
+            gameRunning = true;
+            requestAnimationFrame(gameLoop);
+        });
+    }
+
+    function joinOnlineGame() {
+        const code = document.getElementById('join-code').value.trim();
+        const status = document.getElementById('status-msg');
+        if (!code) { status.innerText = "الرجاء كتابة كود الغرفة!"; return; }
+
+        status.innerText = "جاري الاتصال بالشاب...";
+        peer = new Peer();
+        peer.on('open', () => {
+            conn = peer.connect(code);
+            conn.on('open', () => {
+                gameMode = 'client';
+                setupConnection();
+                document.getElementById('ui-overlay').classList.add('hidden');
+                playBackgroundMusic();
+                loadLevel(0);
+                gameRunning = true;
+                requestAnimationFrame(gameLoop);
+            });
+        });
+    }
+
+    function setupConnection() {
+        conn.on('data', (data) => {
+            if (gameMode === 'host' && data.type === 'p2_input') {
+                // المضيف يستقبل حركة البنت
+                p2.x = data.x; p2.y = data.y; p2.facingRight = data.facingRight;
+            } else if (gameMode === 'client') {
+                if (data.type === 'state') {
+                    p1.x = data.p1.x; p1.y = data.p1.y; p1.facingRight = data.p1.facingRight;
+                    if (data.level !== currentLevelIdx) loadLevel(data.level);
+                    if (levelData.key && data.keyCollected) {
+                        levelData.key.collected = true;
+                        levelData.door.locked = false;
+                    }
+                    if (data.win) showWinScreen();
+                } else if (data.type === 'reset') {
+                    loadLevel(data.level);
+                }
+            }
+        });
+    }
+
+    // ==========================================
+    // 6. التحديث الفيزيائي والرسم (Game Loop)
+    // ==========================================
+    const GRAVITY = 0.55;
+    const SPEED = 3.8;
+    const JUMP = -10.5;
+
+    function updatePlayerPhysics(player, leftKey, rightKey, upKey) {
+        if (keys[leftKey]) { player.vx = -SPEED; player.facingRight = false; }
+        else if (keys[rightKey]) { player.vx = SPEED; player.facingRight = true; }
+        else { player.vx = 0; }
+
+        if (keys[upKey] && player.grounded) {
+            player.vy = JUMP;
+            player.grounded = false;
+            playBeep(400, 'square', 0.1);
+        }
+
+        player.vy += GRAVITY;
+        player.x += player.vx;
+        player.y += player.vy;
+        player.grounded = false;
+
+        // حدود الشاشة
+        if (player.x < 0) player.x = 0;
+        if (player.x + player.w > canvas.width) player.x = canvas.width - player.w;
+        if (player.y > canvas.height) { resetLevel(); return; }
+
+        // التصادم مع المنصات والجسور المفعلة
+        const activeSolids = [...levelData.platforms];
+        levelData.bridges.forEach(b => {
+            const isPressed = levelData.buttons.some(btn => btn.id === b.id && btn.pressed);
+            if (isPressed) activeSolids.push(b);
+        });
+
+        activeSolids.forEach(plat => {
+            if (player.x < plat.x + plat.w &&
+                player.x + player.w > plat.x &&
+                player.y + player.h > plat.y &&
+                player.y + player.h - player.vy <= plat.y + 8) {
+                player.y = plat.y - player.h;
+                player.vy = 0;
+                player.grounded = true;
+            }
+        });
+    }
+
+    function rectIntersect(r1, r2) {
+        return !(r2.x > r1.x + r1.w || r2.x + r2.w < r1.x || r2.y > r1.y + r1.h || r2.y + r2.h < r1.y);
+    }
+
+    function showWinScreen() {
+        gameRunning = false;
+        document.getElementById('ui-overlay').classList.remove('hidden');
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('win-screen').classList.remove('hidden');
+        playBeep(600, 'sine', 0.5);
+    }
+
+    function gameLoop() {
+        if (!gameRunning) return;
+
+        // تحديث الحركة حسب وضع اللعب
+        if (gameMode === 'local') {
+            updatePlayerPhysics(p1, 'ArrowLeft', 'ArrowRight', 'ArrowUp');
+            updatePlayerPhysics(p2, 'KeyA', 'KeyD', 'KeyW');
+        } else if (gameMode === 'host') {
+            // الشاب يتحكم بالأسهم أو WASD
+            const left = keys['ArrowLeft'] || keys['KeyA'] ? 'ArrowLeft' : '';
+            const right = keys['ArrowRight'] || keys['KeyD'] ? 'ArrowRight' : '';
+            const up = keys['ArrowUp'] || keys['KeyW'] ? 'ArrowUp' : '';
+            updatePlayerPhysics(p1, left, right, up);
+        } else if (gameMode === 'client') {
+            // البنت تتحكم بالأسهم أو WASD
+            const left = keys['ArrowLeft'] || keys['KeyA'] ? 'ArrowLeft' : '';
+            const right = keys['ArrowRight'] || keys['KeyD'] ? 'ArrowRight' : '';
+            const up = keys['ArrowUp'] || keys['KeyW'] ? 'ArrowUp' : '';
+            updatePlayerPhysics(p2, left, right, up);
+            if (conn && conn.open) {
+                conn.send({ type: 'p2_input', x: p2.x, y: p2.y, facingRight: p2.facingRight });
+            }
+        }
+
+        // فحص الأزرار (Buttons)
+        levelData.buttons.forEach(btn => {
+            btn.pressed = rectIntersect(p1, btn) || rectIntersect(p2, btn);
+        });
+
+        // فحص الأشواك (Spikes)
+        levelData.spikes.forEach(sp => {
+            if (rectIntersect(p1, sp) || rectIntersect(p2, sp)) {
+                resetLevel();
+            }
+        });
+
+        // فحص المفتاح (Key)
+        if (levelData.key && !levelData.key.collected) {
+            const keyBox = { x: levelData.key.x, y: levelData.key.y, w: 20, h: 20 };
+            if (rectIntersect(p1, keyBox) || rectIntersect(p2, keyBox)) {
+                levelData.key.collected = true;
+                levelData.door.locked = false;
+                playBeep(800, 'triangle', 0.2);
+            }
+        }
+
+        // فحص الوصول لبوابة النهاية معاً
+        const doorBox = { x: levelData.door.x, y: levelData.door.y, w: 45, h: 60 };
+        if (!levelData.door.locked && rectIntersect(p1, doorBox) && rectIntersect(p2, doorBox)) {
+            playBeep(523, 'sine', 0.15);
+            setTimeout(() => playBeep(659, 'sine', 0.2), 150);
+            if (currentLevelIdx + 1 < levels.length) {
+                loadLevel(currentLevelIdx + 1);
+            } else {
+                if (gameMode === 'host' && conn) {
+                    conn.send({ type: 'state', p1, level: currentLevelIdx, win: true });
+                }
+                showWinScreen();
+                return;
+            }
+        }
+
+        // مزامنة الحالة من المضيف للضيف
+        if (gameMode === 'host' && conn && conn.open) {
+            conn.send({
+                type: 'state',
+                p1: { x: p1.x, y: p1.y, facingRight: p1.facingRight },
+                level: currentLevelIdx,
+                keyCollected: levelData.key ? levelData.key.collected : false,
+                win: false
+            });
+        }
+
+        // ==========================================
+        // الرسم (Rendering)
+        // ==========================================
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // نجوم خلفية لطيفة
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+        for (let i = 0; i < 25; i++) {
+            ctx.fillRect((i * 73) % 800, (i * 41) % 350, 3, 3);
+        }
+
+        // رسم المنصات
+        levelData.platforms.forEach(plat => {
+            ctx.fillStyle = '#4a2c6b';
+            ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+            ctx.fillStyle = '#8e44ad';
+            ctx.fillRect(plat.x, plat.y, plat.w, 6);
+        });
+
+        // رسم الجسور (متصلة إذا الزر مضغوط، ومقطعة كخيال إذا غير مضغوط)
+        levelData.bridges.forEach(b => {
+            const isPressed = levelData.buttons.some(btn => btn.id === b.id && btn.pressed);
+            if (isPressed) {
+                ctx.fillStyle = b.color;
+                ctx.fillRect(b.x, b.y, b.w, b.h);
+            } else {
+                ctx.strokeStyle = b.color;
+                ctx.setLineDash([5, 5]);
+                ctx.strokeRect(b.x, b.y, b.w, b.h);
+                ctx.setLineDash([]);
+            }
+        });
+
+        // رسم الأزرار
+        levelData.buttons.forEach(btn => {
+            ctx.fillStyle = btn.color;
+            const h = btn.pressed ? 4 : btn.h;
+            const y = btn.pressed ? btn.y + 6 : btn.y;
+            ctx.fillRect(btn.x, y, btn.w, h);
+        });
+
+        // رسم الأشواك
+        ctx.fillStyle = '#ff4757';
+        levelData.spikes.forEach(sp => {
+            for (let sx = sp.x; sx < sp.x + sp.w; sx += 15) {
+                ctx.beginPath();
+                ctx.moveTo(sx, sp.y + sp.h);
+                ctx.lineTo(sx + 7.5, sp.y);
+                ctx.lineTo(sx + 15, sp.y + sp.h);
+                ctx.fill();
+            }
+        });
+
+        // رسم المفتاح
+        if (levelData.key && !levelData.key.collected) {
+            ctx.fillStyle = '#ffd32a';
+            ctx.fillRect(levelData.key.x, levelData.key.y, 12, 12);
+            ctx.fillRect(levelData.key.x + 12, levelData.key.y + 4, 8, 4);
+        }
+
+        // رسم بوابة القلوب (النهاية)
+        const d = levelData.door;
+        ctx.fillStyle = d.locked ? '#57606f' : '#ff6b9d';
+        ctx.fillRect(d.x, d.y, 45, 60);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(d.x, d.y, 45, 60);
+        ctx.fillStyle = '#fff';
+        ctx.font = '18px Arial';
+        ctx.fillText(d.locked ? '🔒' : '❤️', d.x + 11, d.y + 36);
+
+        // رسم الشخصيتين
+        drawBoy(p1.x, p1.y, p1.facingRight);
+        drawGirl(p2.x, p2.y, p2.facingRight);
+
+        // قلب صغير يظهر فوقهما إذا اقتربا من بعض
+        if (Math.hypot(p1.x - p2.x, p1.y - p2.y) < 45) {
+            ctx.font = '14px Arial';
+            ctx.fillText('💕', (p1.x + p2.x) / 2 + 5, Math.min(p1.y, p2.y) - 10);
+        }
+
+        requestAnimationFrame(gameLoop);
+    }
+</script>
+</body>
+</html>
